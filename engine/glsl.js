@@ -23,6 +23,7 @@ uniform vec3 u_cam_pos, u_cam_target, u_c0, u_c1, u_c2, u_c3, u_bg0, u_bg1;
 ${FLOATS.map(k => `uniform float u_${k};`).join('\n')}
 ${INTS.map(k => `uniform int u_${k};`).join('\n')}
 uniform sampler2D u_tex;
+uniform sampler2D u_iris;   // Iris gradient, 256x1 sRGB (palette 10)
 #define u_off vec3(u_offx,u_offy,u_offz)
 #define ANIM (u_anim!=0)
 `;
@@ -140,6 +141,7 @@ vec3 palette(float t){
   if(u_pal==6) return cospal(t,vec3(.3,.05,0),vec3(.6,.4,.2),vec3(1,.8,.5),vec3(.05,.1,.15));
   if(u_pal==7) return cospal(t,vec3(0,.2,.4),vec3(.5,.4,.3),vec3(.8,1,1.2),vec3(.1,.2,0));
   if(u_pal==8) return cospal(t,vec3(.4,.1,.3),vec3(.4,.4,.2),vec3(1.5,1,.5),vec3(.3,0,.1));
+  if(u_pal==10) return pow(texture2D(u_iris,vec2((fract(t)*255.0+0.5)/256.0,0.5)).rgb,vec3(2.2));
   return gradCustom(t);
 }
 // One material function used for both surface and glow, so image modes can never leak palette colour.

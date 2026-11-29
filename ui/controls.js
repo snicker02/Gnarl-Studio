@@ -1,4 +1,5 @@
 import { TABS, PALETTES } from './schema.js';
+import { IRIS_PAL, irisCss, paletteName, paletteColours } from '../engine/palcpu.js';
 import { DEFAULTS } from '../engine/state.js';
 import { VARIATIONS } from '../engine/glsl.js';
 import { PRESETS } from '../engine/presets.js';
@@ -60,9 +61,38 @@ export function buildUI(root, S, api) {
       node.append(lab, rst, c);
     } else if (it.t === 'pal') {
       const g = el('div', 'pals');
-      PALETTES.forEach((p, i) => { const b = el('button', 'pal'); b.style.background = p.g; b.title = p.n; b.onclick = () => { S.pal = i; api.changed('pal'); refresh(); }; g.append(b); });
-      sync = () => g.childNodes.forEach((b, i) => b.classList.toggle('on', S.pal === i));
+      PALETTES.forEach((p, i) => { const b = el('button', 'pal'); b.style.background = p.g; b.title = p.n; b.dataset.i = i; b.onclick = () => { S.pal = i; api.changed('pal'); refresh(); }; g.append(b); });
+      // Iris (palette 10): a gradient from the shared snicker02 library, kept as its own swatch
+      const ib = el('button', 'pal'); ib.dataset.i = IRIS_PAL; ib.hidden = true;
+      ib.onclick = () => { if (!S.iris) return; S.pal = IRIS_PAL; api.changed('pal'); refresh(); };
+      g.append(ib);
+      let ibSrc = null;
+      sync = () => {
+        g.childNodes.forEach(b => b.classList.toggle('on', S.pal === +b.dataset.i));
+        ib.hidden = !S.iris; ib.title = 'Iris · ' + (S.irisName || 'gradient');
+        if (S.iris && ibSrc !== S.iris) { ibSrc = S.iris; ib.style.background = irisCss(S.iris); }
+      };
       node.append(g);
+      const SG = window.SnickerGradients;
+      if (SG && SG.buttons) {
+        const row = el('div', 'seg irisrow');
+        const [pick, rand] = SG.buttons({
+          title: 'Surface palette',
+          onPick: rec => {
+            let bin = ''; for (const c of SG.rgb(rec)) bin += String.fromCharCode(c[0], c[1], c[2]);
+            S.iris = btoa(bin); S.irisName = rec.name; S.pal = IRIS_PAL; api.changed('pal'); refresh();
+          },
+          onError: e => console.warn(e.message),
+        });
+        const save = el('button', null, 'Save to Iris'); save.title = 'Put the current palette in your shared Iris gradient library';
+        save.onclick = () => {
+          try { SG.saveLut('Gnarl Studio · ' + paletteName(S), paletteColours(S), ['gnarl-studio']); save.textContent = 'Saved ✓'; }
+          catch (_) { save.textContent = 'Save failed'; }
+          setTimeout(() => { save.textContent = 'Save to Iris'; }, 1800);
+        };
+        row.append(pick, rand, save);
+        node.append(row);
+      }
     } else if (it.t === 'image') {
       const up = el('button', 'btn', 'Load image…'), modes = el('div', 'seg');
       up.onclick = () => api.pickImage();
