@@ -25,6 +25,7 @@
 .rst{background:none;border:0;color:var(--dim);cursor:pointer;padding:0}.rst:hover{color:var(--ac)}.rst.dim{opacity:.25}
 select,input[type=number]{background:#1a1d2a;color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:4px}
 input[type=range]{accent-color:var(--ac)}
+.irisrow{margin-top:6px}
 .pals{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.pal{height:26px;border:2px solid transparent;border-radius:5px;cursor:pointer}.pal.on{border-color:#fff}
 .btn,#bar button,.seg button,.mrow button,.preset{background:#1a1d2a;border:1px solid var(--line);color:var(--tx);border-radius:5px;padding:6px 10px;cursor:pointer}
 .btn:hover,#bar button:hover,.preset:hover,.seg button:hover{border-color:var(--ac)}
@@ -71,6 +72,9 @@ input[type=range]{accent-color:var(--ac)}
 #vPrev{height:140px;width:auto;max-width:100%;margin:6px auto!important;aspect-ratio:auto;background:#07080c;border-radius:6px;display:block;margin:6px 0}#vBar{height:100%;width:0;background:var(--ac)}
 
 </style>
+  <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+  <script data-goatcounter="https://snicker02.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div id="app">
@@ -111,10 +115,11 @@ input[type=range]{accent-color:var(--ac)}
 <input type="file" id="fImg" accept="image/*" hidden>
 <input type="file" id="fJson" accept=".json,application/json" hidden>
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
+<script src="https://snicker02.github.io/shared/gradients.js"></script>
 <script>
 (() => {
   // engine/state.js
-  var VERSION = "1.6.0";
+  var VERSION = "1.7.0";
   var DEFAULTS = Object.freeze({
     // shape
     fold: 0,
@@ -175,6 +180,8 @@ input[type=range]{accent-color:var(--ac)}
     fog: 0.08,
     // material / colour
     pal: 4,
+    iris: "",
+    irisName: "",
     ccyc: 2.5,
     cshift: 0,
     spec: 0.8,
@@ -775,6 +782,7 @@ uniform vec3 u_cam_pos, u_cam_target, u_c0, u_c1, u_c2, u_c3, u_bg0, u_bg1;
 ${FLOATS.map((k) => `uniform float u_${k};`).join("\n")}
 ${INTS.map((k) => `uniform int u_${k};`).join("\n")}
 uniform sampler2D u_tex;
+uniform sampler2D u_iris;   // Iris gradient, 256x1 sRGB (palette 10)
 #define u_off vec3(u_offx,u_offy,u_offz)
 #define ANIM (u_anim!=0)
 `;
@@ -885,6 +893,7 @@ vec3 palette(float t){
   if(u_pal==6) return cospal(t,vec3(.3,.05,0),vec3(.6,.4,.2),vec3(1,.8,.5),vec3(.05,.1,.15));
   if(u_pal==7) return cospal(t,vec3(0,.2,.4),vec3(.5,.4,.3),vec3(.8,1,1.2),vec3(.1,.2,0));
   if(u_pal==8) return cospal(t,vec3(.4,.1,.3),vec3(.4,.4,.2),vec3(1.5,1,.5),vec3(.3,0,.1));
+  if(u_pal==10) return pow(texture2D(u_iris,vec2((fract(t)*255.0+0.5)/256.0,0.5)).rgb,vec3(2.2));
   return gradCustom(t);
 }
 // One material function used for both surface and glow, so image modes can never leak palette colour.
@@ -1034,6 +1043,8 @@ void main(){
       this.imgAspect = 1;
       this.hasImage = false;
       if (this.pendingImage) this.setImage(this.pendingImage);
+      this.irisTex = gl.createTexture();
+      this.irisSrc = null;
     }
     maxDim() {
       return Math.min(this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE), 8192);
@@ -1063,6 +1074,7 @@ void main(){
         "u_cam_pos",
         "u_cam_target",
         "u_tex",
+        "u_iris",
         ...FLOATS.map((k) => "u_" + k),
         ...INTS.map((k) => "u_" + k),
         ...COLORS.map((k) => "u_" + k)
@@ -1095,6 +1107,25 @@ void main(){
       this.hasImage = true;
       this.pendingImage = img;
     }
+    // Iris gradient (base64 RGB x256 from the shared library) -> 256x1 texture on unit 1; a 1x1 stand-in when unset.
+    setIris(b64) {
+      const gl = this.gl;
+      let bytes = null;
+      try {
+        const s = atob(b64 || "");
+        if (s.length === 768) bytes = Uint8Array.from(s, (ch) => ch.charCodeAt(0));
+      } catch (_) {
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.irisTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, bytes ? 256 : 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, bytes || new Uint8Array(3));
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.irisSrc = b64 || "";
+    }
     // e: effective state. o: {W,H (full frame), x,y,w,h (tile), jx,jy (-0.5..0.5), steps}
     renderTile(e, o) {
       const gl = this.gl, cv = this.canvas;
@@ -1121,6 +1152,10 @@ void main(){
       for (const k of FLOATS) gl.uniform1f(loc["u_" + k], ev[k]);
       for (const k of INTS) gl.uniform1i(loc["u_" + k], k === "useimg" ? this.hasImage ? ev.useimg : 0 : ev[k] | 0);
       for (const k of COLORS) gl.uniform3f(loc["u_" + k], ...lin3(ev[k]));
+      if (this.irisSrc !== (e.iris || "")) this.setIris(e.iris);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.irisTex);
+      gl.uniform1i(loc.u_iris, 1);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
       gl.uniform1i(loc.u_tex, 0);
@@ -1400,6 +1435,67 @@ void main(){
     { id: "presets", title: "Presets", items: [{ t: "presets" }, { t: "files" }] }
   ];
 
+  // engine/palcpu.js
+  var IRIS_PAL = 10;
+  var COS = [
+    [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [1, 1, 1], [0, 0.33, 0.67]],
+    [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [2, 1, 0], [0.5, 0.2, 0.25]],
+    [[0, 0.1, 0.3], [0.5, 0.5, 0.5], [1, 1, 1], [0, 0.1, 0.3]],
+    [[0.1, 0.5, 0.3], [0.2, 0.4, 0.2], [2, 1, 1], [0, 0.25, 0.25]],
+    [[0.15, 0.1, 0.05], [0.6, 0.5, 0.3], [1, 0.7, 0.4], [0, 0.15, 0.2]],
+    [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [1, 1, 1], [0.3, 0.2, 0.2]],
+    [[0.3, 0.05, 0], [0.6, 0.4, 0.2], [1, 0.8, 0.5], [0.05, 0.1, 0.15]],
+    [[0, 0.2, 0.4], [0.5, 0.4, 0.3], [0.8, 1, 1.2], [0.1, 0.2, 0]],
+    [[0.4, 0.1, 0.3], [0.4, 0.4, 0.2], [1.5, 1, 0.5], [0.3, 0, 0.1]]
+  ];
+  function irisBytes(b64) {
+    try {
+      const s = atob(b64 || "");
+      if (s.length === 768) return Uint8Array.from(s, (ch) => ch.charCodeAt(0));
+    } catch (_) {
+    }
+    return null;
+  }
+  function irisCss(b64) {
+    const b = irisBytes(b64);
+    if (!b) return "#222";
+    const stops = [];
+    for (let k = 0; k <= 16; k++) {
+      const i = Math.round(k / 16 * 255);
+      stops.push(`rgb(${b[i * 3]},${b[i * 3 + 1]},${b[i * 3 + 2]}) ${(k / 16 * 100).toFixed(1)}%`);
+    }
+    return `linear-gradient(90deg,${stops.join(",")})`;
+  }
+  function paletteName(S2) {
+    if (S2.pal === IRIS_PAL) return S2.irisName || "Iris";
+    return (PALETTES[S2.pal] || PALETTES[9]).n;
+  }
+  function paletteColours(S2) {
+    const out = [];
+    if (S2.pal === IRIS_PAL) {
+      const b2 = irisBytes(S2.iris);
+      if (b2) {
+        for (let i = 0; i < 256; i++) out.push([b2[i * 3], b2[i * 3 + 1], b2[i * 3 + 2]]);
+        return out;
+      }
+    }
+    const P = COS[S2.pal];
+    if (!P) {
+      const k = [S2.c0, S2.c1, S2.c2, S2.c3].map((h) => hex3(h).map((v) => v * 255));
+      for (let i = 0; i < 256; i++) {
+        const x = i / 255 * 3, j = Math.min(2, Math.floor(x)), f = x - j;
+        out.push(k[j].map((v, c2) => Math.round(v + (k[j + 1][c2] - v) * f)));
+      }
+      return out;
+    }
+    const [a, b, c, d] = P;
+    for (let i = 0; i < 256; i++) {
+      const t = i / 256;
+      out.push([0, 1, 2].map((ch) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, a[ch] + b[ch] * Math.cos(6.28318 * (c[ch] * t + d[ch])))), 1 / 2.2))));
+    }
+    return out;
+  }
+
   // ui/controls.js
   var el = (tag, cls, txt) => {
     const e = document.createElement(tag);
@@ -1535,6 +1631,7 @@ void main(){
           const b = el("button", "pal");
           b.style.background = p.g;
           b.title = p.n;
+          b.dataset.i = i;
           b.onclick = () => {
             S2.pal = i;
             api2.changed("pal");
@@ -1542,8 +1639,59 @@ void main(){
           };
           g.append(b);
         });
-        sync = () => g.childNodes.forEach((b, i) => b.classList.toggle("on", S2.pal === i));
+        const ib = el("button", "pal");
+        ib.dataset.i = IRIS_PAL;
+        ib.hidden = true;
+        ib.onclick = () => {
+          if (!S2.iris) return;
+          S2.pal = IRIS_PAL;
+          api2.changed("pal");
+          refresh();
+        };
+        g.append(ib);
+        let ibSrc = null;
+        sync = () => {
+          g.childNodes.forEach((b) => b.classList.toggle("on", S2.pal === +b.dataset.i));
+          ib.hidden = !S2.iris;
+          ib.title = "Iris \xB7 " + (S2.irisName || "gradient");
+          if (S2.iris && ibSrc !== S2.iris) {
+            ibSrc = S2.iris;
+            ib.style.background = irisCss(S2.iris);
+          }
+        };
         node.append(g);
+        const SG = window.SnickerGradients;
+        if (SG && SG.buttons) {
+          const row = el("div", "seg irisrow");
+          const [pick, rand] = SG.buttons({
+            title: "Surface palette",
+            onPick: (rec2) => {
+              let bin = "";
+              for (const c of SG.rgb(rec2)) bin += String.fromCharCode(c[0], c[1], c[2]);
+              S2.iris = btoa(bin);
+              S2.irisName = rec2.name;
+              S2.pal = IRIS_PAL;
+              api2.changed("pal");
+              refresh();
+            },
+            onError: (e) => console.warn(e.message)
+          });
+          const save = el("button", null, "Save to Iris");
+          save.title = "Put the current palette in your shared Iris gradient library";
+          save.onclick = () => {
+            try {
+              SG.saveLut("Gnarl Studio \xB7 " + paletteName(S2), paletteColours(S2), ["gnarl-studio"]);
+              save.textContent = "Saved \u2713";
+            } catch (_) {
+              save.textContent = "Save failed";
+            }
+            setTimeout(() => {
+              save.textContent = "Save to Iris";
+            }, 1800);
+          };
+          row.append(pick, rand, save);
+          node.append(row);
+        }
       } else if (it.t === "image") {
         const up = el("button", "btn", "Load image\u2026"), modes = el("div", "seg");
         up.onclick = () => api2.pickImage();

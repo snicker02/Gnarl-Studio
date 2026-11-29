@@ -1,5 +1,5 @@
 // Flat, JSON-serialisable state. Every key here is a real setting; DEFAULTS also feeds the per-control reset buttons.
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 
 export const DEFAULTS = Object.freeze({
   // shape
@@ -15,7 +15,7 @@ export const DEFAULTS = Object.freeze({
   laz: 0.8, lel: 1.2, lint: 1.5, l2az: 2.2, l2el: 0.5, l2int: 0.25, fill: 0.12, sky: 0.4,
   rim: 0.15, shadows: 1, soft: 12, ao: 0.6, aor: 0.5, orbitLight: 0, lightFollow: 1, fog: 0.08,
   // material / colour
-  pal: 4, ccyc: 2.5, cshift: 0, spec: 0.8, rough: 0.4, metal: 0, sss: 0.2, glow: 0.35,
+  pal: 4, iris: '', irisName: '', ccyc: 2.5, cshift: 0, spec: 0.8, rough: 0.4, metal: 0, sss: 0.2, glow: 0.35,
   c0: '#1b1b3a', c1: '#c0392b', c2: '#f39c12', c3: '#fdf2c0', bg0: '#02020a', bg1: '#0a0a22',
   // image
   useimg: 0, imgblend: 1.0, imgscale: 1.0, imgrow: 0.5,

@@ -31,6 +31,7 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
     this.imgAspect = 1; this.hasImage = false;
     if (this.pendingImage) this.setImage(this.pendingImage);
+    this.irisTex = gl.createTexture(); this.irisSrc = null;
   }
   maxDim() { return Math.min(this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE), 8192); }
 
@@ -49,7 +50,7 @@ export class Renderer {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Link: ' + gl.getProgramInfoLog(prog));
     const loc = {};
-    const names = ['u_res','u_origin','u_jit','u_cam_pos','u_cam_target','u_tex',
+    const names = ['u_res','u_origin','u_jit','u_cam_pos','u_cam_target','u_tex','u_iris',
       ...FLOATS.map(k => 'u_' + k), ...INTS.map(k => 'u_' + k), ...COLORS.map(k => 'u_' + k)];
     gl.useProgram(prog);
     for (const n of names) loc[n] = gl.getUniformLocation(prog, n);
@@ -74,6 +75,22 @@ export class Renderer {
     this.hasImage = true; this.pendingImage = img;
   }
 
+  // Iris gradient (base64 RGB x256 from the shared library) -> 256x1 texture on unit 1; a 1x1 stand-in when unset.
+  setIris(b64) {
+    const gl = this.gl;
+    let bytes = null;
+    try { const s = atob(b64 || ''); if (s.length === 768) bytes = Uint8Array.from(s, ch => ch.charCodeAt(0)); } catch (_) {}
+    gl.bindTexture(gl.TEXTURE_2D, this.irisTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, bytes ? 256 : 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, bytes || new Uint8Array(3));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.irisSrc = b64 || '';
+  }
+
   // e: effective state. o: {W,H (full frame), x,y,w,h (tile), jx,jy (-0.5..0.5), steps}
   renderTile(e, o) {
     const gl = this.gl, cv = this.canvas;
@@ -90,6 +107,8 @@ export class Renderer {
     for (const k of FLOATS) gl.uniform1f(loc['u_' + k], ev[k]);
     for (const k of INTS) gl.uniform1i(loc['u_' + k], k === 'useimg' ? (this.hasImage ? ev.useimg : 0) : ev[k] | 0);
     for (const k of COLORS) gl.uniform3f(loc['u_' + k], ...lin3(ev[k]));
+    if (this.irisSrc !== (e.iris || '')) this.setIris(e.iris);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.irisTex); gl.uniform1i(loc.u_iris, 1);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(loc.u_tex, 0);
     // progressive refinement: blend this jittered sample over the framebuffer with weight 1/(k+1)
     if (o.blend !== undefined && o.blend < 1) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, o.blend); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }

@@ -32,6 +32,9 @@ tools/validate.mjs     headless real-GL gate (see below)
 * Only one variation is compiled at a time (the old uber-shader is gone), so shader compile is fast and GPU-limit errors are far less likely.
 * Images upload power-of-two with REPEAT wrap and Y-flip at upload; one `matCol()` feeds surface and glow, so no palette leaks at blend 1.
 
+## 1.7.0
+* **Iris gradients.** Under the palette swatches, **Iris…** opens the shared [Iris](https://snicker02.github.io/Iris/) library and **🎲 Iris** rolls a random gradient. It becomes palette 10, sampled exactly from a 256×1 texture (sRGB, linearised like the image ramp, wrapping with the colour cycle) and kept as its own swatch and in saved state. **Save to Iris** writes the active palette (cosine, Custom c0→c3, or Iris) into the library. Standalone rebuilt.
+
 ## 1.6.0
 - **⇄ Shelf** in the transport bar: send the view to other snicker02 apps, or load a shelf image as the image source.
 
