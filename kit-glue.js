@@ -41,7 +41,7 @@ function start() {
   });
   sections[sections.length - 1].el.append($('credit'));
   const kit = window.SnickerKit.create({
-    app: 'Gnarl Studio', version: '2.0.0',
+    app: 'Gnarl Studio', version: '2.0.1',
     viewer: $('stage'),
     sections,
     presets: false,

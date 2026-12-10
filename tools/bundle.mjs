@@ -6,7 +6,7 @@ const out = await build({ entryPoints: [path.join(root, 'main.js')], bundle: tru
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-html = html.replace('<link rel="stylesheet" href="style.css">', '<style>\n' + css + '\n</style>')
+html = html.replace(/<link rel="stylesheet" href="style\.css(\?v=[^"]*)?">/, '<style>\n' + css + '\n</style>')
            .replace('<script type="module" src="main.js"></script>', '<script>\n' + js + '\n</script>');
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist/gnarl-studio-standalone.html'), html);
