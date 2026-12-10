@@ -43,18 +43,6 @@ input[type=range]{accent-color:var(--ac)}
 .wh{display:flex;gap:10px}.wh label{flex:1}.wh input{width:100%;margin-top:3px}
 .note{color:var(--dim);font-size:12px}.prog{height:6px;background:#1a1d2a;border-radius:3px;overflow:hidden;margin:8px 0}#progBar{height:100%;width:0;background:var(--ac)}
 .mrow{display:flex;gap:8px;justify-content:flex-end}
-@media(max-width:760px){#app{flex-direction:column-reverse;height:100vh;height:100dvh}#side{width:100%;min-width:0;height:auto;flex:1 1 0;min-height:0;border-right:0;border-top:1px solid var(--line)}#stage{height:52%;flex:none}
-  /* tabs go straight under the viewer: drop the title bar on phones */
-  #side header{display:none}
-  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
-  .tab{flex:1 0 auto;padding:11px 12px;font-size:13px}
-  .panes{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-  #credit{padding:5px 14px}
-  /* toolbar: one row that scrolls sideways instead of overflowing the screen */
-  #bar{left:8px;right:8px;transform:none;bottom:8px;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;padding:5px}
-  #bar::-webkit-scrollbar{display:none}#bar button{flex:none;padding:5px 9px;font-size:12px}
-  #hud{font-size:10px;right:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-}
 @media(pointer:coarse){
   input[type=range]{height:28px}
   .rst{min-width:30px;min-height:30px;font-size:15px}
@@ -71,8 +59,20 @@ input[type=range]{accent-color:var(--ac)}
 .vgrid input,.vgrid select{margin-top:3px;background:#12141d;color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:5px}.vgrid .chk{flex-direction:row;align-items:center;gap:6px;grid-column:1/-1}.vgrid .chk input{margin:0}
 #vPrev{height:140px;width:auto;max-width:100%;margin:6px auto!important;aspect-ratio:auto;background:#07080c;border-radius:6px;display:block;margin:6px 0}#vBar{height:100%;width:0;background:var(--ac)}
 
+/* snicker-kit (kit-glue.js): #stage is the kit's view; each pane is a palette on desktop and a tab on phones */
+.sk-view > #stage{position:absolute;inset:0}
+#stage > #bar{display:none}
+.sk-legacy .pals,.sk-legacy .seg,.sk-legacy .plist,.sk-legacy .head,.sk-legacy .info,.sk-legacy .row.files,.sk-legacy .row.image,.sk-legacy .row.pal,.sk-legacy #credit{grid-column:1/-1}
+.sk-legacy .head{margin:8px 0 0}
+.sk-legacy .row.export{display:none}
+.sk-legacy #credit{border:0;text-align:left;padding:6px 0 0}
+
 </style>
-  <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
+  <meta name="application-name" content="Gnarl Studio">
+<script src="snicker-ui.js?v=1.0.1"></script>
+<!-- GoatCounter analytics (privacy-friendly, no cookies) -->
   <script data-goatcounter="https://snicker02.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
@@ -119,7 +119,7 @@ input[type=range]{accent-color:var(--ac)}
 <script>
 (() => {
   // engine/state.js
-  var VERSION = "1.7.0";
+  var VERSION = "2.0.0";
   var DEFAULTS = Object.freeze({
     // shape
     fold: 0,
@@ -1562,6 +1562,7 @@ void main(){
         node.className = "info";
       } else if (it.t === "s") {
         const lab = el("label", null, it.label), rng = el("input"), num = el("span", "val"), rst = el("button", "rst", "\u27F2");
+        if (it.label.length > 12) node.dataset.wide = "";
         rng.type = "range";
         rng.min = it.min;
         rng.max = it.max;
@@ -1602,6 +1603,7 @@ void main(){
       } else if (it.t === "toggle") {
         const lab = el("label", "tg"), cb = el("input");
         cb.type = "checkbox";
+        if (it.label.length > 12) node.dataset.wide = "";
         lab.append(cb, document.createTextNode(" " + it.label));
         cb.onchange = () => {
           S2[it.key] = cb.checked ? 1 : 0;
@@ -1729,7 +1731,11 @@ void main(){
       return self;
     }
     function refreshVis() {
-      for (const r of rows) r.node.classList.toggle("hide", !!(r.when && !r.when(S2)));
+      for (const r of rows) {
+        const off = !!(r.when && !r.when(S2));
+        r.node.classList.toggle("hide", off);
+        r.node.hidden = off;
+      }
     }
     function refresh() {
       for (const r of rows) r.sync();
@@ -2006,8 +2012,8 @@ void main(){
       cx.drawImage(bm, 0, 0);
       bm.close();
       if (track.requestFrame) track.requestFrame();
-      const wait = t1 + (i + 1) * 1e3 / fps - performance.now();
-      if (wait > 0) await sleep(wait);
+      const wait2 = t1 + (i + 1) * 1e3 / fps - performance.now();
+      if (wait2 > 0) await sleep(wait2);
       if (cancelled2()) {
         rec2.stop();
         return null;
@@ -2022,7 +2028,7 @@ void main(){
   // ui/videoui.js
   var RES = [["720p", 1280, 720], ["1080p", 1920, 1080], ["1440p", 2560, 1440], ["4K", 3840, 2160], ["Square 1080", 1080, 1080], ["Vertical 1080\xD71920", 1080, 1920]];
   function initVideoUI(ctx) {
-    const { S: S2, renderer: renderer2, setBusy, after, download: download2, stamp: stamp2, VERSION: VERSION2 } = ctx, $2 = (id) => document.getElementById(id);
+    const { S: S2, renderer: renderer2, setBusy, after, download: download2, stamp: stamp2, VERSION: VERSION2 } = ctx, $3 = (id) => document.getElementById(id);
     let running = false, cancelled2 = false, support = { mp4: false, compat: null };
     const F = [
       // [key, label, kind, options]
@@ -2041,7 +2047,7 @@ void main(){
       ["vidLoop", "Ping-pong: scene motion plays forward then back (seamless loop)", "chk"],
       ["_compat", "Force compatibility recorder (real-time MediaRecorder)", "chk"]
     ];
-    const inputs = {}, form = $2("vForm");
+    const inputs = {}, form = $3("vForm");
     for (const [key, label, kind, opt, numeric] of F) {
       const l = document.createElement("label");
       let el2;
@@ -2103,12 +2109,12 @@ void main(){
     function note() {
       const { W, H } = dims2(), n = frameCount(S2), bps = autoBitrate(S2, W, H), mp = S2.vidFmt === 0;
       const mode = !mp ? "PNG sequence" : support.mp4 && !inputs._compat.checked ? "MP4 H.264 (WebCodecs)" : support.compat ? "compatibility recorder (" + (support.compat.includes("mp4") ? "MP4" : "WebM") + ", real-time, slower)" : "NOT SUPPORTED by this browser \u2014 use PNG sequence";
-      $2("vNote").textContent = W + "\xD7" + H + " \xB7 " + n + " frames \xB7 " + S2.vidAA ** 2 + " samples/px \xB7 " + mode + (mp ? " \xB7 ~" + (bps * S2.vidDur / 8e6).toFixed(0) + " MB at " + (bps / 1e6).toFixed(1) + " Mbit/s" : "") + ". Start time " + (S2.t || 0).toFixed(2) + "s. Frames render offline, so playback is always smooth.";
+      $3("vNote").textContent = W + "\xD7" + H + " \xB7 " + n + " frames \xB7 " + S2.vidAA ** 2 + " samples/px \xB7 " + mode + (mp ? " \xB7 ~" + (bps * S2.vidDur / 8e6).toFixed(0) + " MB at " + (bps / 1e6).toFixed(1) + " Mbit/s" : "") + ". Start time " + (S2.t || 0).toFixed(2) + "s. Frames render offline, so playback is always smooth.";
     }
     async function open() {
-      $2("vmodal").classList.remove("hide");
+      $3("vmodal").classList.remove("hide");
       write();
-      const box2 = $2("vRes");
+      const box2 = $3("vRes");
       box2.innerHTML = "";
       RES.forEach(([n, w, h]) => {
         const b = document.createElement("button");
@@ -2124,28 +2130,28 @@ void main(){
       support = await videoSupport(S2, S2.vidW, S2.vidH);
       note();
     }
-    $2("bVid").onclick = open;
-    $2("vCancel").onclick = () => {
+    $3("bVid").onclick = open;
+    $3("vCancel").onclick = () => {
       cancelled2 = true;
-      if (!running) $2("vmodal").classList.add("hide");
+      if (!running) $3("vmodal").classList.add("hide");
     };
-    $2("vGo").onclick = async () => {
+    $3("vGo").onclick = async () => {
       if (running) return;
       read();
       const { W, H } = dims2(), n = frameCount(S2), t0 = S2.t || 0;
       running = true;
       cancelled2 = false;
       setBusy(true);
-      $2("vGo").disabled = true;
-      $2("vBar").style.width = "0";
-      const pv = $2("vPrev"), pc = pv.getContext("2d"), tmp = document.createElement("canvas");
+      $3("vGo").disabled = true;
+      $3("vBar").style.width = "0";
+      const pv = $3("vPrev"), pc = pv.getContext("2d"), tmp = document.createElement("canvas");
       try {
         support = await videoSupport(S2, W, H);
         const r = await exportVideo(renderer2, S2, { W, H, fps: S2.vidFps, n, format: S2.vidFmt, compat: inputs._compat.checked || !support.mp4, bitrate: autoBitrate(S2, W, H), aa: S2.vidAA, steps: S2.vidSteps, t0 }, {
           cancelled: () => cancelled2,
           progress: (p) => {
-            $2("vBar").style.width = (p.frame / p.n * 100).toFixed(1) + "%";
-            $2("vNote").textContent = "Frame " + p.frame + " / " + p.n + " \xB7 " + p.elapsed.toFixed(0) + "s elapsed \xB7 ~" + Math.ceil(p.eta) + "s left";
+            $3("vBar").style.width = (p.frame / p.n * 100).toFixed(1) + "%";
+            $3("vNote").textContent = "Frame " + p.frame + " / " + p.n + " \xB7 " + p.elapsed.toFixed(0) + "s elapsed \xB7 ~" + Math.ceil(p.eta) + "s left";
           },
           preview: (img) => {
             if (tmp.width !== img.W) {
@@ -2158,29 +2164,128 @@ void main(){
         });
         if (r) {
           download2(r.blob, "gnarl-" + stamp2() + "-" + W + "x" + H + "-" + S2.vidFps + "fps-v" + VERSION2 + "." + r.ext);
-          $2("vNote").textContent = "Done: " + r.note + " \xB7 " + (r.blob.size / 1e6).toFixed(1) + " MB.";
-        } else $2("vNote").textContent = "Cancelled.";
+          $3("vNote").textContent = "Done: " + r.note + " \xB7 " + (r.blob.size / 1e6).toFixed(1) + " MB.";
+        } else $3("vNote").textContent = "Cancelled.";
       } catch (err) {
-        $2("vNote").textContent = "Error: " + (err && err.message || err);
+        $3("vNote").textContent = "Error: " + (err && err.message || err);
         console.error(err);
       }
       const wasCancelled = cancelled2;
       running = false;
       setBusy(false);
-      $2("vGo").disabled = false;
+      $3("vGo").disabled = false;
       after();
-      if (wasCancelled) $2("vmodal").classList.add("hide");
+      if (wasCancelled) $3("vmodal").classList.add("hide");
     };
     return { open };
   }
+
+  // kit-glue.js
+  var $ = (id) => document.getElementById(id);
+  function skFit(src, w, h, smooth) {
+    if (src.width === w && src.height === h) return src;
+    let cur = src, cw = src.width, ch = src.height;
+    if (smooth !== false) {
+      while (cw / 2 >= w && ch / 2 >= h) {
+        const t = document.createElement("canvas");
+        t.width = Math.round(cw / 2);
+        t.height = Math.round(ch / 2);
+        const g2 = t.getContext("2d");
+        g2.imageSmoothingQuality = "high";
+        g2.drawImage(cur, 0, 0, t.width, t.height);
+        cur = t;
+        cw = t.width;
+        ch = t.height;
+      }
+    }
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = h;
+    const g = out.getContext("2d");
+    g.imageSmoothingEnabled = smooth !== false;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(cur, 0, 0, w, h);
+    return out;
+  }
+  function skSave(canvas2, o, base) {
+    return new Promise((res, rej) => canvas2.toBlob((b) => {
+      if (!b) {
+        rej(new Error("encode failed"));
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = base + "." + o.ext;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4e3);
+      res();
+    }, o.mime, o.quality));
+  }
+  function start() {
+    if (!window.SnickerKit) return;
+    const G2 = window.gnarlKit;
+    const park = document.createElement("div");
+    park.hidden = true;
+    document.body.append(park);
+    park.append($("bSnap"), $("bHQ"), $("bRand"));
+    const ICONS = { shape: "shape", light: "light", color: "color", camera: "camera", render: "render", presets: "preset" };
+    const tabs = [...document.querySelectorAll("#ui .tabs .tab")];
+    const sections = tabs.map((b) => {
+      const pane = document.querySelector('#ui .pane[data-pane="' + b.dataset.tab + '"]');
+      pane.classList.add("on");
+      return { id: "gn-" + b.dataset.tab, title: b.textContent, icon: ICONS[b.dataset.tab] || "dot", el: pane };
+    });
+    sections[sections.length - 1].el.append($("credit"));
+    const kit = window.SnickerKit.create({
+      app: "Gnarl Studio",
+      version: "2.0.0",
+      viewer: $("stage"),
+      sections,
+      presets: false,
+      accessory: ".rst",
+      actions: {
+        open: () => G2.pickImage(),
+        random: () => $("bRand").click(),
+        reset: () => {
+          if (confirm("Start again from the opening look?")) G2.reset();
+        },
+        shelf: window.SnickerShelf ? () => $("bShelf").click() : null
+      },
+      export: {
+        formats: ["png", "jpg", "webp"],
+        maxSize: G2.maxDim(),
+        source: () => G2.size(),
+        run: async (o) => {
+          try {
+            const c = await G2.exportCanvas(o.w, o.h);
+            await skSave(skFit(c, o.w, o.h), o, "gnarl");
+            kit.toast("Saved " + o.w + " \xD7 " + o.h);
+          } catch (e) {
+            kit.toast("Export failed: " + e.message);
+          }
+        }
+      },
+      keys: [["Drag", "Orbit"], ["Shift-drag / right-drag", "Pan"], ["Scroll / pinch", "Dolly"], ["Two fingers", "Pan"]],
+      about: "Solid 3D gnarls, mandalas and eye vortices, raymarched from JWildfire-style variations. Export renders in tiles with the Render section's march steps and anti-alias. Random reseeds. Video renders a deterministic MP4/WebM. Created with help from Claude AI."
+    });
+    window.__kit = kit;
+    ["bPlay", "bCam", "bRec", "bVid"].forEach((id) => kit.addTop($(id)));
+    $("app").style.display = "none";
+  }
+  (function wait(n) {
+    if (window.gnarlKit || n > 400) start();
+    else setTimeout(() => wait(n + 1), 25);
+  })(0);
 
   // main.js
   var BUILD = "gnarl-studio v" + VERSION;
   console.log("[" + BUILD + "] init");
   document.getElementById("ver").textContent = "v" + VERSION;
-  var $ = (id) => document.getElementById(id);
-  var canvas = $("gl");
-  var errBox = $("err");
+  var $2 = (id) => document.getElementById(id);
+  var canvas = $2("gl");
+  var errBox = $2("err");
   var S = makeState();
   var renderer;
   try {
@@ -2215,7 +2320,7 @@ void main(){
       markDirty();
     },
     openExport: () => openModal(),
-    pickImage: () => $("fImg").click(),
+    pickImage: () => $2("fImg").click(),
     setImgMode(m) {
       S.useimg = m;
       ui.refresh();
@@ -2224,9 +2329,9 @@ void main(){
     saveFile() {
       download(new Blob([serialize(S)], { type: "application/json" }), "gnarl-settings-v" + VERSION + ".json");
     },
-    loadFile: () => $("fJson").click()
+    loadFile: () => $2("fJson").click()
   };
-  ui = buildUI($("ui"), S, api);
+  ui = buildUI($2("ui"), S, api);
   {
     const i = PRESETS.findIndex((p) => p.n === "Mandala Azure Lattice");
     if (i >= 0) {
@@ -2256,7 +2361,7 @@ void main(){
     img.onerror = () => showErr("Could not read that image.");
     img.src = url;
   }
-  $("fImg").onchange = (e) => {
+  $2("fImg").onchange = (e) => {
     loadImageFile(e.target.files[0]);
     e.target.value = "";
   };
@@ -2265,7 +2370,7 @@ void main(){
     e.preventDefault();
     loadImageFile(e.dataTransfer.files[0]);
   });
-  $("fJson").onchange = (e) => {
+  $2("fJson").onchange = (e) => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
@@ -2328,16 +2433,16 @@ void main(){
     ui.refresh();
     markDirty();
   }, { passive: false });
-  $("bPlay").onclick = () => {
+  $2("bPlay").onclick = () => {
     paused = !paused;
-    $("bPlay").textContent = paused ? "\u25B6" : "\u23F8";
+    $2("bPlay").textContent = paused ? "\u25B6" : "\u23F8";
   };
-  $("bCam").onclick = () => {
+  $2("bCam").onclick = () => {
     for (const k of ["camTheta", "camPhi", "camDist", "camFov", "tx", "ty", "tz"]) S[k] = DEFAULTS[k];
     ui.refresh();
     markDirty();
   };
-  $("bRand").onclick = () => {
+  $2("bRand").onclick = () => {
     S.seed = Math.floor(Math.random() * 100);
     ui.refresh();
     markDirty();
@@ -2354,14 +2459,14 @@ void main(){
     renderFrame(w, h);
     while (acc < S.viewAA) refineStep();
   }
-  $("bSnap").onclick = () => {
+  $2("bSnap").onclick = () => {
     snapView();
     canvas.toBlob((b) => download(b, "gnarl-snapshot-" + stamp() + ".png"));
   };
   if (window.SnickerShelf) {
     window.SnickerShelf.mount({
       app: "Gnarl-Studio",
-      button: $("bShelf"),
+      button: $2("bShelf"),
       onImage: (f) => loadImageFile(f),
       getImage: () => {
         snapView();
@@ -2370,11 +2475,11 @@ void main(){
       getMeta: () => ({ name: "gnarl-" + stamp() + ".png" })
     });
   } else {
-    $("bShelf").hidden = true;
+    $2("bShelf").hidden = true;
   }
   var rec = null;
   var recTrack = null;
-  $("bRec").onclick = () => {
+  $2("bRec").onclick = () => {
     if (rec) {
       rec.stop();
       return;
@@ -2388,11 +2493,11 @@ void main(){
       download(new Blob(chunks, { type: "video/webm" }), "gnarl-" + stamp() + ".webm");
       rec = null;
       recTrack = null;
-      $("bRec").textContent = "\u23FA Record";
+      $2("bRec").textContent = "\u23FA Record";
     };
     rec.start();
     markDirty();
-    $("bRec").textContent = "\u23F9 Stop";
+    $2("bRec").textContent = "\u23F9 Stop";
   };
   var stamp = () => VARIATIONS[S.fold].name.replace(/\W+/g, "") + "-" + Date.now().toString(36);
   function viewSize(interacting) {
@@ -2411,7 +2516,7 @@ void main(){
     hud(w, h);
   }
   function hud(w, h) {
-    $("hud").textContent = VARIATIONS[S.fold].name + "  " + w + "\xD7" + h + "  dist " + S.camDist.toFixed(2) + (acc > 1 || acc < S.viewAA ? "  \xB7  " + acc + "/" + S.viewAA + " samples" : "");
+    $2("hud").textContent = VARIATIONS[S.fold].name + "  " + w + "\xD7" + h + "  dist " + S.camDist.toFixed(2) + (acc > 1 || acc < S.viewAA ? "  \xB7  " + acc + "/" + S.viewAA + " samples" : "");
   }
   function refineStep() {
     const e = effective(S, S.t || 0), j = jitter(acc);
@@ -2465,18 +2570,18 @@ void main(){
   var RES2 = [["1080p", 1920, 1080], ["1440p", 2560, 1440], ["4K", 3840, 2160], ["5K", 5120, 2880], ["Square 2K", 2048, 2048], ["Square 4K", 4096, 4096], ["8K", 7680, 4320]];
   var cancelled = false;
   function openModal() {
-    $("modal").classList.remove("hide");
-    $("hqW").value = S.hqW;
-    $("hqH").value = S.hqH;
+    $2("modal").classList.remove("hide");
+    $2("hqW").value = S.hqW;
+    $2("hqH").value = S.hqH;
     noteUpdate();
-    const box2 = $("resBtns");
+    const box2 = $2("resBtns");
     box2.innerHTML = "";
     RES2.forEach(([n, w, h]) => {
       const b = document.createElement("button");
       b.textContent = n;
       b.onclick = () => {
-        $("hqW").value = w;
-        $("hqH").value = h;
+        $2("hqW").value = w;
+        $2("hqH").value = h;
         noteUpdate();
       };
       box2.append(b);
@@ -2484,27 +2589,27 @@ void main(){
   }
   function dims() {
     const m = renderer.maxDim();
-    return { W: clamp(parseInt($("hqW").value) || 1920, 64, m), H: clamp(parseInt($("hqH").value) || 1080, 64, m) };
+    return { W: clamp(parseInt($2("hqW").value) || 1920, 64, m), H: clamp(parseInt($2("hqH").value) || 1080, 64, m) };
   }
   function noteUpdate() {
     const { W, H } = dims(), n = S.hqAA * S.hqAA;
-    $("hqNote").textContent = W + "\xD7" + H + " \xB7 " + n + " samples/pixel \xB7 " + S.hqSteps + " march steps. Renders in tiles through the same shader as the viewer; frame " + (S.t || 0).toFixed(2) + "s is frozen.";
+    $2("hqNote").textContent = W + "\xD7" + H + " \xB7 " + n + " samples/pixel \xB7 " + S.hqSteps + " march steps. Renders in tiles through the same shader as the viewer; frame " + (S.t || 0).toFixed(2) + "s is frozen.";
   }
-  $("hqW").oninput = $("hqH").oninput = noteUpdate;
-  $("bHQ").onclick = openModal;
-  $("hqCancel").onclick = () => {
+  $2("hqW").oninput = $2("hqH").oninput = noteUpdate;
+  $2("bHQ").onclick = openModal;
+  $2("hqCancel").onclick = () => {
     cancelled = true;
-    if (!busy) $("modal").classList.add("hide");
+    if (!busy) $2("modal").classList.add("hide");
   };
-  $("hqGo").onclick = async () => {
+  $2("hqGo").onclick = async () => {
     if (busy) return;
     const { W, H } = dims();
     S.hqW = W;
     S.hqH = H;
     busy = true;
     cancelled = false;
-    $("hqGo").disabled = true;
-    $("progBar").style.width = "0";
+    $2("hqGo").disabled = true;
+    $2("progBar").style.width = "0";
     const e = effective(S, S.t || 0);
     try {
       const t0 = performance.now();
@@ -2513,26 +2618,53 @@ void main(){
         e,
         { W, H, aa: S.hqAA, steps: S.hqSteps, tile: 256 },
         { cancelled: () => cancelled, progress: (p) => {
-          $("progBar").style.width = (p * 100).toFixed(1) + "%";
-          $("hqNote").textContent = "Rendering " + Math.round(p * 100) + "% \xB7 " + ((performance.now() - t0) / 1e3).toFixed(0) + "s";
+          $2("progBar").style.width = (p * 100).toFixed(1) + "%";
+          $2("hqNote").textContent = "Rendering " + Math.round(p * 100) + "% \xB7 " + ((performance.now() - t0) / 1e3).toFixed(0) + "s";
         } }
       );
       if (img) {
         const blob = await toPNGBlob(img);
         download(blob, "gnarl-" + stamp() + "-" + W + "x" + H + "-v" + VERSION + ".png");
-        $("hqNote").textContent = "Done in " + ((performance.now() - t0) / 1e3).toFixed(1) + "s.";
-      } else $("hqNote").textContent = "Cancelled.";
+        $2("hqNote").textContent = "Done in " + ((performance.now() - t0) / 1e3).toFixed(1) + "s.";
+      } else $2("hqNote").textContent = "Cancelled.";
     } catch (err) {
       showErr(err);
     }
     busy = false;
-    $("hqGo").disabled = false;
+    $2("hqGo").disabled = false;
     markDirty();
-    if (cancelled) $("modal").classList.add("hide");
+    if (cancelled) $2("modal").classList.add("hide");
   };
   initVideoUI({ S, renderer, setBusy: (b) => {
     busy = b;
   }, after: markDirty, download, stamp, VERSION });
+  window.gnarlKit = {
+    size: () => viewSize(false),
+    maxDim: () => renderer.maxDim(),
+    async exportCanvas(W, H) {
+      if (busy) throw new Error("an export is already running");
+      busy = true;
+      try {
+        const img = await exportImage(renderer, effective(S, S.t || 0), { W, H, aa: S.hqAA, steps: S.hqSteps, tile: 256 }, {});
+        const c = document.createElement("canvas");
+        c.width = W;
+        c.height = H;
+        c.getContext("2d").putImageData(new ImageData(img.data, W, H), 0, 0);
+        return c;
+      } finally {
+        busy = false;
+        markDirty();
+      }
+    },
+    reset() {
+      const i = PRESETS.findIndex((p) => p.n === "Mandala Azure Lattice");
+      Object.assign(S, DEFAULTS, i >= 0 ? PRESETS[i].s : {});
+      tryCompile();
+      ui.refresh();
+      markDirty();
+    },
+    pickImage: () => $2("fImg").click()
+  };
   window.__gnarl = { TABS, jitter, S, renderer, VARIATIONS, PRESETS, DEFAULTS, effective, exportImage, exportVideo, frameState, frameCount, loadPreset: api.loadPreset, BUILD };
 })();
 

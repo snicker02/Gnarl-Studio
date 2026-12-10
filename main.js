@@ -7,6 +7,7 @@ import { buildUI } from './ui/controls.js';
 import { TABS } from './ui/schema.js';
 import { exportVideo, frameState, frameCount } from './engine/video.js';
 import { initVideoUI } from './ui/videoui.js';
+import './kit-glue.js';
 
 const BUILD = 'gnarl-studio v' + VERSION;
 console.log('[' + BUILD + '] init');
@@ -192,6 +193,24 @@ $('hqGo').onclick = async () => {
 };
 
 initVideoUI({ S, renderer, setBusy: b => { busy = b; }, after: markDirty, download, stamp, VERSION });
+
+// ---------- snicker-kit (kit-glue.js builds the desktop palettes and phone tabs from this) ----------
+window.gnarlKit = {
+  size: () => viewSize(false),
+  maxDim: () => renderer.maxDim(),
+  async exportCanvas(W, H) {
+    if (busy) throw new Error('an export is already running');
+    busy = true;
+    try {
+      const img = await exportImage(renderer, effective(S, S.t || 0), { W, H, aa: S.hqAA, steps: S.hqSteps, tile: 256 }, {});
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      c.getContext('2d').putImageData(new ImageData(img.data, W, H), 0, 0);
+      return c;
+    } finally { busy = false; markDirty(); }
+  },
+  reset() { const i = PRESETS.findIndex(p => p.n === 'Mandala Azure Lattice'); Object.assign(S, DEFAULTS, i >= 0 ? PRESETS[i].s : {}); tryCompile(); ui.refresh(); markDirty(); },
+  pickImage: () => $('fImg').click(),
+};
 
 // ---------- test/debug hook (used by tools/validate.mjs) ----------
 window.__gnarl = { TABS, jitter, S, renderer, VARIATIONS, PRESETS, DEFAULTS, effective, exportImage, exportVideo, frameState, frameCount, loadPreset: api.loadPreset, BUILD };

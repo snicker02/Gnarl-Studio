@@ -35,6 +35,7 @@ export function buildUI(root, S, api) {
     else if (it.t === 'info') { sync = () => { node.textContent = VARIATIONS[S.fold].desc; }; node.className = 'info'; }
     else if (it.t === 's') {
       const lab = el('label', null, it.label), rng = el('input'), num = el('span', 'val'), rst = el('button', 'rst', '⟲');
+      if (it.label.length > 12) node.dataset.wide = '';   // the snicker-kit gives long labels a full-width field
       rng.type = 'range'; rng.min = it.min; rng.max = it.max; rng.step = it.step; rst.title = 'Reset to default (' + DEFAULTS[it.key] + ')';
       rng.oninput = () => { S[it.key] = parseFloat(rng.value); num.textContent = fmt(S[it.key], it.step); api.changed(it.key); refreshVis(); rows.forEach(r => r !== self && r.key === it.key && r.sync()); };
       rst.onclick = () => reset(it.key);
@@ -49,6 +50,7 @@ export function buildUI(root, S, api) {
       node.append(lab, rst, sel);
     } else if (it.t === 'toggle') {
       const lab = el('label', 'tg'), cb = el('input'); cb.type = 'checkbox';
+      if (it.label.length > 12) node.dataset.wide = '';
       lab.append(cb, document.createTextNode(' ' + it.label));
       cb.onchange = () => { S[it.key] = cb.checked ? 1 : 0; api.changed(it.key); refresh(); };
       sync = () => { cb.checked = !!S[it.key]; };
@@ -112,7 +114,7 @@ export function buildUI(root, S, api) {
     const self = { node, when: it.when, sync, key: it.key };
     return self;
   }
-  function refreshVis() { for (const r of rows) r.node.classList.toggle('hide', !!(r.when && !r.when(S))); }
+  function refreshVis() { for (const r of rows) { const off = !!(r.when && !r.when(S)); r.node.classList.toggle('hide', off); r.node.hidden = off; } }
   function refresh() { for (const r of rows) r.sync(); refreshVis(); }
   refresh();
   return { refresh };
