@@ -32,6 +32,9 @@ tools/validate.mjs     headless real-GL gate (see below)
 * Only one variation is compiled at a time (the old uber-shader is gone), so shader compile is fast and GPU-limit errors are far less likely.
 * Images upload power-of-two with REPEAT wrap and Y-flip at upload; one `matCol()` feeds surface and glow, so no palette leaks at blend 1.
 
+## 2.0.0: shared desktop controls (snicker-kit)
+On desktop the sidebar tabs are now the shared snicker02 kit: a section rail on the left (Shape, Light, Colour, Camera, Render, Presets), each opening as a floating palette over the view, with the ⟲ reset buttons inside the fields and a star on every field for the bottom strip. The top bar holds Theme, Open (image), Export (any width × height up to the GPU limit, PNG/JPG/WebP, tiled with Render's march steps and anti-alias), Random (reseed), Reset, Play/Pause, Camera reset, Record, Video, search, Shelf and Fullscreen. On phones the kit docks the view with a tab per section. The standalone file in `dist/` still uses the original sidebar when the kit can't load (e.g. from file://).
+
 ## 1.7.0
 * **Iris gradients.** Under the palette swatches, **Iris…** opens the shared [Iris](https://snicker02.github.io/Iris/) library and **🎲 Iris** rolls a random gradient. It becomes palette 10, sampled exactly from a 256×1 texture (sRGB, linearised like the image ramp, wrapping with the colour cycle) and kept as its own swatch and in saved state. **Save to Iris** writes the active palette (cosine, Custom c0→c3, or Iris) into the library. Standalone rebuilt.
 
