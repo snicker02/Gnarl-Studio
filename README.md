@@ -1,6 +1,14 @@
-# Solid 3D Gnarl Studio v1.6.0
+# Solid 3D Gnarl Studio
 
 WebGL1 raymarched gnarl / eye-vortex / mandala-relief renderer. No runtime dependencies.
+
+## Simple, My setup and Full
+
+Three buttons in the top bar decide how much you see. They only hide and show things; your picture stays as it is.
+
+- **Simple** (opens first): **Looks** (all 36 as pictures), **More like this** (eight variations to pick from), **Evolve** (a small change), **Surprise me** and **Pause**, with **Reset view** once you've moved. Save, Undo / Redo, Theme, Shelf, Fullscreen and Help are above it.
+- **My setup**: your own list. It starts as a copy of Simple; **Add or remove** ticks what you want to see.
+- **Full**: everything below. Presets also has **Looks as pictures** and the **Mutation grid** (3 × 3 or 4 × 4, with a strength).
 
 ## Run
 * **Easiest:** open `dist/gnarl-studio-standalone.html` (works from disk, one file).
@@ -105,6 +113,11 @@ Symmetry fold (any variation), cell randomness + seed (Eye Vortex, Mandala), ort
 `node tools/validate.mjs` (needs playwright + chromium) checks: every variation x plane compiles in real WebGL; every preset renders deterministically with real coverage; viewer == tiled-export pixel parity (max diff 0); image modes change output; every slider declares real min/max; no console errors.
 
 Tips: Plane/relief views use camera elevation 0 (head-on to the XY plane). Solid Gnarly/FBM want low iteration counts (2-4) to keep a valid distance estimate.
+
+## Changelog
+
+- **2.1.0** — **Simple, My setup and Full**: a plain view with a handful of buttons, one you put together yourself, and everything. New: **Looks** shows all 36 presets as pictures, **More like this** and **Evolve** change the look you have, **Surprise me** makes a new one, and **Undo** and **Redo** now work.
+- **2.0.1** — Fix: in the Colour palette the swatch row was squeezed to one line, so the second row of palettes and the Iris buttons sat under the fields below.
 
 ## License
 
