@@ -7,7 +7,9 @@ import { buildUI } from './ui/controls.js';
 import { TABS } from './ui/schema.js';
 import { exportVideo, frameState, frameCount } from './engine/video.js';
 import { initVideoUI } from './ui/videoui.js';
-import './kit-glue.js';
+import { OnPicture, pixels } from './ui/onpicture.js?v=2.1.0';
+import { breedLook, surpriseLook, lookGroups, CAM, lookKeys } from './engine/evolve.js?v=2.1.0';
+import './kit-glue.js?v=2.1.0';
 
 const BUILD = 'gnarl-studio v' + VERSION;
 console.log('[' + BUILD + '] init');
@@ -23,20 +25,28 @@ function showErr(e) { errBox.textContent = String(e && e.message || e); errBox.c
 let dirty = true, paused = false, busy = false, lastInteract = 0, lastT = performance.now();
 const markDirty = () => { dirty = true; };
 
+// ---------- undo (kept by the kit: opts.state) ----------
+const camOf = s => Object.fromEntries(CAM.map(k => [k, s[k]]));
+const lookOf = s => Object.fromEntries(lookKeys.map(k => [k, s[k]]));   // all but the viewer's and the exports' settings
+let home = camOf(S), commitT = 0;      // home: where the current look is seen from
+const commitNow = () => { clearTimeout(commitT); if (window.__kit) window.__kit.commit(); };
+const commitSoon = () => { clearTimeout(commitT); commitT = setTimeout(commitNow, 300); };
+const applyLook = l => { Object.assign(S, l); tryCompile(); ui.refresh(); markDirty(); };
+
 // ---------- UI ----------
 let ui;
 const api = {
-  changed(key) { if (key === 'fold' || key === 'plane') tryCompile(); markDirty(); },
-  loadPreset(i) { Object.assign(S, DEFAULTS, PRESETS[i].s); tryCompile(); ui.refresh(); markDirty(); },
+  changed(key) { if (key === 'fold' || key === 'plane') tryCompile(); markDirty(); commitSoon(); },
+  loadPreset(i) { Object.assign(S, DEFAULTS, PRESETS[i].s); home = camOf(S); tryCompile(); ui.refresh(); markDirty(); commitSoon(); },
   openExport: () => openModal(),
   pickImage: () => $('fImg').click(),
-  setImgMode(m) { S.useimg = m; ui.refresh(); markDirty(); },
+  setImgMode(m) { S.useimg = m; ui.refresh(); markDirty(); commitSoon(); },
   saveFile() { download(new Blob([serialize(S)], { type: 'application/json' }), 'gnarl-settings-v' + VERSION + '.json'); },
   loadFile: () => $('fJson').click(),
 };
 ui = buildUI($('ui'), S, api);
 // start on the approved Mandala Relief look
-{ const i = PRESETS.findIndex(p => p.n === 'Mandala Azure Lattice'); if (i >= 0) { Object.assign(S, DEFAULTS, PRESETS[i].s); ui.refresh(); } }
+{ const i = PRESETS.findIndex(p => p.n === 'Mandala Azure Lattice'); if (i >= 0) { Object.assign(S, DEFAULTS, PRESETS[i].s); home = camOf(S); ui.refresh(); } }
 
 function tryCompile() {
   try { renderer.compile(S.fold, S.plane); errBox.classList.add('hide'); } catch (e) { showErr(e); }
@@ -47,7 +57,7 @@ tryCompile();
 function loadImageFile(f) {
   if (!f || !f.type.startsWith('image/')) return;
   const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => { renderer.setImage(img); URL.revokeObjectURL(url); if (!S.useimg) S.useimg = 1; ui.refresh(); markDirty(); };
+  img.onload = () => { renderer.setImage(img); URL.revokeObjectURL(url); if (!S.useimg) S.useimg = 1; ui.refresh(); markDirty(); commitSoon(); };
   img.onerror = () => showErr('Could not read that image.');
   img.src = url;
 }
@@ -56,7 +66,7 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); loadImageFile(e.dataTransfer.files[0]); });
 $('fJson').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  f.text().then(t => { Object.assign(S, deserialize(t)); tryCompile(); ui.refresh(); markDirty(); }).catch(showErr);
+  f.text().then(t => { Object.assign(S, deserialize(t)); home = camOf(S); tryCompile(); ui.refresh(); markDirty(); commitSoon(); }).catch(showErr);
 };
 
 // ---------- camera ----------
@@ -87,8 +97,8 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); S.camDist = clamp(S.
 
 // ---------- transport ----------
 $('bPlay').onclick = () => { paused = !paused; $('bPlay').textContent = paused ? '▶' : '⏸'; };
-$('bCam').onclick = () => { for (const k of ['camTheta','camPhi','camDist','camFov','tx','ty','tz']) S[k] = DEFAULTS[k]; ui.refresh(); markDirty(); };
-$('bRand').onclick = () => { S.seed = Math.floor(Math.random() * 100); ui.refresh(); markDirty(); };
+$('bCam').onclick = () => { for (const k of ['camTheta','camPhi','camDist','camFov','tx','ty','tz']) S[k] = DEFAULTS[k]; ui.refresh(); markDirty(); commitSoon(); };
+$('bRand').onclick = () => { S.seed = Math.floor(Math.random() * 100); ui.refresh(); markDirty(); commitSoon(); };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 function snapView() { const { w, h } = viewSize(false); renderFrame(w, h); while (acc < S.viewAA) refineStep(); }
 $('bSnap').onclick = () => {
@@ -141,7 +151,7 @@ let wasInteracting = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  if (busy || renderer.lost) return;
+  if (busy || renderer.lost || (pic && pic.open())) return;   // nothing moves behind the pictures of looks
   const clock = !paused && (S.anim || S.autoRot || S.drift || S.orbitLight);
   if (clock) { S.t += dt * S.animSpeed; dirty = true; }
   const interacting = !recTrack && (ptrs.size > 0 || now - lastInteract < 180);   // constant resolution while recording
@@ -194,8 +204,27 @@ $('hqGo').onclick = async () => {
 
 initVideoUI({ S, renderer, setBusy: b => { busy = b; }, after: markDirty, download, stamp, VERSION });
 
+// ---------- the controls on the picture (ui/onpicture.js) ----------
+const picks = lookGroups(PRESETS);
+const pic = window.SnickerKit ? new OnPicture({
+  version: VERSION, stage: $('stage'), toast: m => window.__kit && window.__kit.toast(m), ready: () => !busy && !renderer.lost,
+  looks: () => picks,
+  pick(k) { commitNow(); applyLook({ ...lookOf(DEFAULTS), ...lookOf({ ...DEFAULTS, ...PRESETS.find(p => p.n === k).s }) }); home = camOf(S); commitNow(); },
+  state: () => lookOf(S),
+  adopt({ home: fresh, ...l }) { commitNow(); applyLook(l); if (fresh) home = camOf(l); commitNow(); },
+  draw(l, w, h) { const e = effective({ ...S, ...l }, S.t || 0); e.steps = Math.min(e.steps, 110); return pixels(renderer.still(e, w, h, w > 150 ? 3 : 1), w, h); },
+  breed: (l, s) => breedLook(l, s, TABS), surprise: () => ({ ...surpriseLook(TABS), home: true }),
+  moved: () => CAM.some(k => Math.abs(S[k] - home[k]) > 0.004), resetView() { applyLook(home); commitSoon(); },
+  playing: () => !paused, toggle: () => $('bPlay').click()
+}) : null;
+
 // ---------- snicker-kit (kit-glue.js builds the desktop palettes and phone tabs from this) ----------
 window.gnarlKit = {
+  pic,
+  state: {
+    get: () => ({ look: lookOf(S), home }),
+    set(o) { applyLook(o.look); home = o.home; }
+  },
   size: () => viewSize(false),
   maxDim: () => renderer.maxDim(),
   async exportCanvas(W, H) {
@@ -208,7 +237,7 @@ window.gnarlKit = {
       return c;
     } finally { busy = false; markDirty(); }
   },
-  reset() { const i = PRESETS.findIndex(p => p.n === 'Mandala Azure Lattice'); Object.assign(S, DEFAULTS, i >= 0 ? PRESETS[i].s : {}); tryCompile(); ui.refresh(); markDirty(); },
+  reset() { const i = PRESETS.findIndex(p => p.n === 'Mandala Azure Lattice'); Object.assign(S, DEFAULTS, i >= 0 ? PRESETS[i].s : {}); home = camOf(S); tryCompile(); ui.refresh(); markDirty(); commitNow(); },
   pickImage: () => $('fImg').click(),
 };
 

@@ -1,4 +1,4 @@
-/* Gnarl Studio on snicker-kit, the shared snicker02 desktop controls (loaded from the site root). Each tab pane becomes
+/* Gnarl Studio on snicker-kit, the shared snicker02 desktop controls (its own copy in kit/, with the Simple / My setup / Full setups). Each tab pane becomes
    a kit section: a floating palette on desktop, a tab on phones. The kit turns their sliders, toggles and lists into
    compact fields that drive the original inputs; the ⟲ reset buttons sit inside the fields.
    MIT License, Copyright (c) 2026 Brad Stefanov (snicker02) */
@@ -40,8 +40,31 @@ function start() {
     return { id: 'gn-' + b.dataset.tab, title: b.textContent, icon: ICONS[b.dataset.tab] || 'dot', el: pane };
   });
   sections[sections.length - 1].el.append($('credit'));
+  const pic = G.pic, B = pic.btn, on = 'On the picture', TOP = 'Top bar';
+  // the pictures of looks and the mutation grid, for Full too
+  const row = document.createElement('div'); row.className = 'row files'; row.dataset.item = 'looks.buttons'; row.dataset.itemLabel = 'Looks as pictures, Mutation grid';
+  for (const [t, fn] of [['Looks as pictures…', () => pic.openLooks()], ['Mutation grid…', () => pic.openGrid(false)]]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t; b.addEventListener('click', fn); row.append(b); }
+  document.querySelector('#ui .pane[data-pane="presets"]').prepend(row);
+  const levels = {
+    simple: ['top.undo', 'top.export', 'bar.looks', 'bar.more', 'bar.evolve', 'bar.surprise', 'bar.play', 'bar.view'],
+    labels: { export: 'Save' },
+    save: async () => { const [w, h] = (() => { const z = G.size(), k = 2560 / Math.max(z.w, z.h), m = G.maxDim() / Math.max(z.w, z.h), q = Math.min(k, m); return [Math.round(z.w * q), Math.round(z.h * q)]; })(); kit.toast('Saving…');
+      try { await skSave(await G.exportCanvas(w, h), { ext: 'png', mime: 'image/png' }, 'gnarl'); kit.toast('Saved ' + w + ' × ' + h); } catch (e) { kit.toast('Saving did not work: ' + e.message); } },
+    items: [
+      { id: 'bar.looks', label: 'Looks', group: on, tip: 'Every look as a picture', els: [B.looks] },
+      { id: 'bar.more', label: 'More like this', group: on, tip: 'Eight variations to pick from', els: [B.more] },
+      { id: 'bar.evolve', label: 'Evolve', group: on, tip: 'Change it a little', els: [B.evolve] },
+      { id: 'bar.surprise', label: 'Surprise me', group: on, tip: 'A brand-new look', els: [B.surprise] },
+      { id: 'bar.play', label: 'Pause', group: on, tip: 'Stop or start the movement', els: [B.play] },
+      { id: 'bar.view', label: 'Reset view', group: on, tip: 'Shows once you have moved', els: [B.view] },
+      { id: 'hud', label: 'Name, size and samples', group: on, tip: 'In the corner', els: [$('hud')] },
+      { id: 'top.play', label: 'Pause', group: TOP, els: [$('bPlay')] }, { id: 'top.cam', label: 'Camera', group: TOP, tip: 'Reset the camera', els: [$('bCam')] },
+      { id: 'top.rec', label: 'Record', group: TOP, tip: 'Records the view live (WebM)', els: [$('bRec')] }, { id: 'top.video', label: 'Video', group: TOP, tip: 'Renders an MP4', els: [$('bVid')] }
+    ],
+    note: false   // every look sets dozens of values: "hidden in use" would always be on
+  };
   const kit = window.SnickerKit.create({
-    app: 'Gnarl Studio', version: '2.0.1',
+    app: 'Gnarl Studio', version: '2.1.0', levels, state: G.state,
     viewer: $('stage'),
     sections,
     presets: false,
@@ -54,7 +77,7 @@ function start() {
     },
     export: {
       formats: ['png', 'jpg', 'webp'], maxSize: G.maxDim(),
-      source: () => G.size(),
+      source: () => { const z = G.size(); return [z.w, z.h]; },
       run: async (o) => {
         try { const c = await G.exportCanvas(o.w, o.h); await skSave(skFit(c, o.w, o.h), o, 'gnarl'); kit.toast('Saved ' + o.w + ' × ' + o.h); }
         catch (e) { kit.toast('Export failed: ' + e.message); }

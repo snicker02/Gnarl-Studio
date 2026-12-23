@@ -59,3 +59,5 @@ input[type=range]{accent-color:var(--ac)}
 .sk-legacy .head{margin:8px 0 0}
 .sk-legacy .row.export{display:none}
 .sk-legacy #credit{border:0;text-align:left;padding:6px 0 0}
+.sb-wait{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:33;padding:9px 16px;border-radius:10px;background:#17181cf0;border:1px solid #2d2f36;color:#e4e5ea;font:600 14px var(--sk-font);pointer-events:none}
+.sb-wait[hidden]{display:none}

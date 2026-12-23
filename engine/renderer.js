@@ -20,7 +20,7 @@ export class Renderer {
     this.cur = null;
     this.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.programs.clear(); this.cur = null; this._init(); this.onRestored && this.onRestored(); });
+    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.programs.clear(); this.cur = null; this.off = null; this._init(); this.onRestored && this.onRestored(); });
     this._init();
   }
   _init() {
@@ -95,7 +95,7 @@ export class Renderer {
   renderTile(e, o) {
     const gl = this.gl, cv = this.canvas;
     const { W, H } = o, x = o.x || 0, y = o.y || 0, w = o.w || W, h = o.h || H;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    if (!o.off && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h);
     const { prog, loc } = this.compile(e.fold, e.plane);
     if (this.cur !== prog) { gl.useProgram(prog); this.cur = prog; }
@@ -124,6 +124,20 @@ export class Renderer {
 
   // Viewer / snapshot path: full frame, one tile.
   renderScene(e, W, H, o = {}) { this.renderTile(e, { W, H, ...o }); }
+
+  // A frame of its own, off the screen (the small pictures of looks). Returns its pixels.
+  still(e, w, h, n = 2, o = {}) {
+    const gl = this.gl;
+    if (!this.off || this.off.w !== w || this.off.h !== h) {
+      if (this.off) { gl.deleteTexture(this.off.tex); gl.deleteFramebuffer(this.off.fb); }
+      const tex = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); this.off = { w, h, tex, fb };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.off.fb);
+    try { this.renderRefined(e, w, h, n, { ...o, off: true }); return this.readTile(w, h); } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  }
 
   readTile(w, h) { const b = new Uint8Array(w * h * 4); this.gl.readPixels(0, 0, w, h, this.gl.RGBA, this.gl.UNSIGNED_BYTE, b); return b; }
 }

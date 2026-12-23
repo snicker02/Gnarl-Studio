@@ -31,32 +31,33 @@ export function buildUI(root, S, api) {
 
   function makeRow(it) {
     const node = el('div', 'row ' + it.t); let sync = () => {};
+    const own = { pal: 'Palettes', image: 'Image', presets: 'Presets', files: 'Save and load settings' }[it.t]; if (own) { node.dataset.item = it.t; node.dataset.itemLabel = own; }   // for the kit's My setup list
     if (it.t === 'head') { node.textContent = it.label; node.className = 'head'; }
     else if (it.t === 'info') { sync = () => { node.textContent = VARIATIONS[S.fold].desc; }; node.className = 'info'; }
     else if (it.t === 's') {
       const lab = el('label', null, it.label), rng = el('input'), num = el('span', 'val'), rst = el('button', 'rst', '⟲');
       if (it.label.length > 12) node.dataset.wide = '';   // the snicker-kit gives long labels a full-width field
-      rng.type = 'range'; rng.min = it.min; rng.max = it.max; rng.step = it.step; rst.title = 'Reset to default (' + DEFAULTS[it.key] + ')';
+      rng.dataset.lv = it.key; rng.type = 'range'; rng.min = it.min; rng.max = it.max; rng.step = it.step; rst.title = 'Reset to default (' + DEFAULTS[it.key] + ')';
       rng.oninput = () => { S[it.key] = parseFloat(rng.value); num.textContent = fmt(S[it.key], it.step); api.changed(it.key); refreshVis(); rows.forEach(r => r !== self && r.key === it.key && r.sync()); };
       rst.onclick = () => reset(it.key);
       sync = () => { rng.value = S[it.key]; num.textContent = fmt(S[it.key], it.step); rst.classList.toggle('dim', S[it.key] === DEFAULTS[it.key]); };
       node.append(lab, rst, rng, num);
     } else if (it.t === 'select') {
-      const lab = el('label', null, it.label), sel = el('select'), rst = el('button', 'rst', '⟲');
+      const lab = el('label', null, it.label), sel = el('select'), rst = el('button', 'rst', '⟲'); sel.dataset.lv = it.key;
       for (const [v, t] of it.opts) { const o = el('option', null, t); o.value = v; sel.append(o); }
       sel.onchange = () => { S[it.key] = parseInt(sel.value, 10); api.changed(it.key); refresh(); };
       rst.onclick = () => reset(it.key);
       sync = () => { sel.value = S[it.key]; rst.classList.toggle('dim', S[it.key] === DEFAULTS[it.key]); };
       node.append(lab, rst, sel);
     } else if (it.t === 'toggle') {
-      const lab = el('label', 'tg'), cb = el('input'); cb.type = 'checkbox';
+      const lab = el('label', 'tg'), cb = el('input'); cb.type = 'checkbox'; cb.dataset.lv = it.key;
       if (it.label.length > 12) node.dataset.wide = '';
       lab.append(cb, document.createTextNode(' ' + it.label));
       cb.onchange = () => { S[it.key] = cb.checked ? 1 : 0; api.changed(it.key); refresh(); };
       sync = () => { cb.checked = !!S[it.key]; };
       node.append(lab);
     } else if (it.t === 'color') {
-      const lab = el('label', null, it.label), c = el('input'), rst = el('button', 'rst', '⟲'); c.type = 'color';
+      const lab = el('label', null, it.label), c = el('input'), rst = el('button', 'rst', '⟲'); c.type = 'color'; c.dataset.lv = it.key;
       c.oninput = () => { S[it.key] = c.value; api.changed(it.key); };
       rst.onclick = () => reset(it.key);
       sync = () => { c.value = S[it.key]; rst.classList.toggle('dim', S[it.key] === DEFAULTS[it.key]); };
